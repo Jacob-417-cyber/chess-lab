@@ -9,19 +9,22 @@ import { Play } from "./pages/Play";
 import { ProgressPage } from "./pages/Progress";
 import { ProgressProvider } from "./state/Progress";
 
-function readPath() {
-  const raw = (location.hash.replace(/^#/, "") || "/").split("?")[0] || "/";
-  return raw.startsWith("/") ? raw : `/${raw}`;
+function readRoute() {
+  const raw = location.hash.replace(/^#/, "") || "/";
+  const [pathPart, queryPart] = raw.split("?");
+  const path = (pathPart || "/").startsWith("/") ? pathPart || "/" : `/${pathPart}`;
+  return { path, params: new URLSearchParams(queryPart ?? "") };
 }
 
 export function App() {
-  const [path, setPath] = useState(readPath);
+  const [route, setRoute] = useState(readRoute);
   useEffect(() => {
-    const onHash = () => setPath(readPath());
+    const onHash = () => setRoute(readRoute());
     window.addEventListener("hashchange", onHash);
     return () => window.removeEventListener("hashchange", onHash);
   }, []);
 
+  const { path, params } = route;
   let page = <Home />;
   if (path === "/puzzles") page = <Puzzles />;
   else if (path === "/endgames") page = <EndgameList />;
@@ -30,8 +33,16 @@ export function App() {
   else if (path.startsWith("/patterns/")) page = <PatternDrill id={decodeURIComponent(path.slice("/patterns/".length))} />;
   else if (path === "/openings") page = <OpeningList />;
   else if (path.startsWith("/openings/")) page = <OpeningDrill id={decodeURIComponent(path.slice("/openings/".length))} />;
-  else if (path === "/play") page = <Play />;
-  else if (path === "/progress") page = <ProgressPage />;
+  else if (path === "/play") {
+    page = (
+      <Play
+        key={params.toString()}
+        startFen={params.get("fen") ?? undefined}
+        startAnalysis={params.get("analysis") === "1"}
+        startBottom={params.get("bottom") === "b" ? "b" : params.get("bottom") === "w" ? "w" : undefined}
+      />
+    );
+  } else if (path === "/progress") page = <ProgressPage />;
 
   return (
     <ProgressProvider>

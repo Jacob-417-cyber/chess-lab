@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { PUZZLES, THEME_LABELS, sideOf, type Puzzle, type Theme } from "../data/puzzles";
 import { other, type Side } from "../lib/chess";
+import { openAnalysis } from "../lib/analyze";
 import { TacticPlay } from "../components/TacticPlay";
 import { FlipButton, SideSwitch } from "../components/SideSwitch";
 import type { Orientation } from "../components/Board";
@@ -33,6 +34,7 @@ export function Puzzles() {
   const [bottom, setBottom] = useState<Side>("w");
   const [flip, setFlip] = useState(false);
   const [attempt, setAttempt] = useState(0);
+  const [positionFen, setPositionFen] = useState<string | null>(null);
   const seen = useRef(new Set<string>());
 
   const missedKey = progress.missed.join("|");
@@ -70,6 +72,7 @@ export function Puzzles() {
     if (!puzzle) return;
     setBottom(sideOf(puzzle.fen));
     setFlip(false);
+    setPositionFen(puzzle.fen);
   }, [puzzle?.id]);
 
   function go(nextId: string | null, delta: number) {
@@ -88,9 +91,55 @@ export function Puzzles() {
   const solver: Side = puzzle ? sideOf(puzzle.fen) : "w";
   const orientation: Orientation = (flip ? other(bottom) : bottom) === "w" ? "white" : "black";
 
+  function changeSide(side: Side) {
+    setBottom(side);
+    setFlip(false);
+  }
+
+  const sideControls = (
+    <SideSwitch label="Bottom" side={bottom} onChange={changeSide} />
+  );
+
+  const analyze = () => openAnalysis(positionFen ?? puzzle?.fen ?? "", (flip ? other(bottom) : bottom));
+  const primaryActions = (
+    <>
+      <button type="button" className="btn" onClick={() => puzzle && go(puzzle.id, -1)} disabled={!puzzle || mode === "rated"}>
+        Previous
+      </button>
+      <button type="button" className="btn primary" onClick={() => puzzle && go(puzzle.id, 1)} disabled={!puzzle}>
+        Next
+      </button>
+      <button type="button" className="btn" onClick={analyze} disabled={!puzzle}>
+        Analyze
+      </button>
+    </>
+  );
+  const secondaryActions = (
+    <>
+      <FlipButton onFlip={() => setFlip((value) => !value)} />
+      <button type="button" className="btn" onClick={() => setAttempt((value) => value + 1)} disabled={!puzzle}>
+        Retry
+      </button>
+    </>
+  );
+  const actionButtons = (
+    <>
+      {secondaryActions}
+      {primaryActions}
+    </>
+  );
+
   return (
-    <div className="stage">
-      <div>
+    <div className="stage puzzle-stage">
+      <div className="play-pane">
+        <div className="play-side">
+          <div className="spread">
+            <strong className="play-side-title">Puzzles</strong>
+            <span className="tag">{mode === "rated" ? `Rating ${progress.rating}` : `${pool.length} in view`}</span>
+          </div>
+          {puzzle && <p className="tag">Solving as {solver === "w" ? "White" : "Black"}</p>}
+          {sideControls}
+        </div>
         {puzzle ? (
           <TacticPlay
             key={`${puzzle.id}:${attempt}`}
@@ -100,6 +149,13 @@ export function Puzzles() {
             orientation={orientation}
             sound={progress.sound}
             idea={puzzle.idea}
+            onPosition={setPositionFen}
+            toolbar={(
+              <>
+                <div className="row puzzle-toolbar">{primaryActions}</div>
+                <div className="row puzzle-secondary">{secondaryActions}</div>
+              </>
+            )}
             onSolved={() => {
               const key = `${puzzle.id}:s`;
               if (seen.current.has(key)) return;
@@ -118,30 +174,14 @@ export function Puzzles() {
         )}
       </div>
       <aside className="panel">
-        <div className="spread">
+        <div className="spread panel-heading">
           <h1>Puzzles</h1>
           <span className="tag">{mode === "rated" ? `Rating ${progress.rating}` : `${pool.length} in view`}</span>
         </div>
-        {puzzle && <p className="tag">Solving as {solver === "w" ? "White" : "Black"}</p>}
-        <SideSwitch
-          label="Bottom"
-          side={bottom}
-          onChange={(side) => {
-            setBottom(side);
-            setFlip(false);
-          }}
-        />
-        <div className="row">
-          <FlipButton onFlip={() => setFlip((value) => !value)} />
-          <button type="button" className="btn" onClick={() => setAttempt((value) => value + 1)} disabled={!puzzle}>
-            Retry
-          </button>
-          <button type="button" className="btn" onClick={() => puzzle && go(puzzle.id, -1)} disabled={!puzzle || mode === "rated"}>
-            Previous
-          </button>
-          <button type="button" className="btn primary" onClick={() => puzzle && go(puzzle.id, 1)} disabled={!puzzle}>
-            Next
-          </button>
+        {puzzle && <p className="tag panel-solver">Solving as {solver === "w" ? "White" : "Black"}</p>}
+        <div className="panel-play-controls">
+          {sideControls}
+          <div className="row">{actionButtons}</div>
         </div>
         <div className="filters">
           <label>

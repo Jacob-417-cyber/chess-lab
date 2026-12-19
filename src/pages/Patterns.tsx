@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { PATTERNS, patternById } from "../data/patterns";
 import { other, sideOfFen, type Side } from "../lib/chess";
+import { openAnalysis } from "../lib/analyze";
 import { TacticPlay } from "../components/TacticPlay";
 import { FlipButton, SideSwitch } from "../components/SideSwitch";
 import { useProgress } from "../state/Progress";
@@ -31,12 +32,14 @@ export function PatternDrill({ id }: { id: string }) {
   const [index, setIndex] = useState(0);
   const [bottom, setBottom] = useState<Side>("w");
   const [flip, setFlip] = useState(false);
+  const [positionFen, setPositionFen] = useState<string | null>(null);
   const drill = pattern?.drills[index];
 
   useEffect(() => {
     if (!drill) return;
     setBottom(sideOfFen(drill.fen));
     setFlip(false);
+    setPositionFen(drill.fen);
   }, [drill?.fen]);
 
   if (!pattern || !drill) {
@@ -45,32 +48,76 @@ export function PatternDrill({ id }: { id: string }) {
 
   const orientation = (flip ? other(bottom) : bottom) === "w" ? "white" : "black";
 
+  function changeSide(side: Side) {
+    setBottom(side);
+    setFlip(false);
+  }
+
+  const drillSwitch = (
+    <div className="row">
+      {pattern.drills.map((item, drillIndex) => (
+        <button key={item.fen} type="button" className="choice" aria-pressed={drillIndex === index} onClick={() => setIndex(drillIndex)}>
+          {sideOfFen(item.fen) === "w" ? "White" : "Black"} to move
+        </button>
+      ))}
+    </div>
+  );
+
   return (
-    <div className="stage">
-      <TacticPlay
-        key={drill.fen}
-        fen={drill.fen}
-        moves={drill.moves}
-        acceptAnyMate={drill.moves.length === 1}
-        orientation={orientation}
-        sound={progress.sound}
-        idea={drill.idea}
-        onSolved={() => undefined}
-        onWrong={() => undefined}
-      />
+    <div className="stage puzzle-stage">
+      <div className="play-pane">
+        <div className="play-side">
+          <a className="muted" href="#/patterns">All patterns</a>
+          <strong className="play-side-title">{pattern.title}</strong>
+          <p className="tag">Solving as {sideOfFen(drill.fen) === "w" ? "White" : "Black"}</p>
+          <SideSwitch label="Bottom" side={bottom} onChange={changeSide} />
+        </div>
+        <TacticPlay
+          key={drill.fen}
+          fen={drill.fen}
+          moves={drill.moves}
+          acceptAnyMate={drill.moves.length === 1}
+          orientation={orientation}
+          sound={progress.sound}
+          idea={drill.idea}
+          onPosition={setPositionFen}
+          toolbar={(
+            <>
+              <div className="row puzzle-toolbar">
+                <FlipButton onFlip={() => setFlip((value) => !value)} />
+                <button
+                  type="button"
+                  className="btn"
+                  onClick={() => openAnalysis(positionFen ?? drill.fen, (flip ? other(bottom) : bottom))}
+                >
+                  Analyze
+                </button>
+              </div>
+              <div className="puzzle-secondary">{drillSwitch}</div>
+            </>
+          )}
+          onSolved={() => undefined}
+          onWrong={() => undefined}
+        />
+      </div>
       <aside className="panel">
-        <a className="muted" href="#/patterns">All patterns</a>
-        <h1>{pattern.title}</h1>
+        <a className="muted panel-heading" href="#/patterns">All patterns</a>
+        <h1 className="panel-heading">{pattern.title}</h1>
         <p>{pattern.summary}</p>
-        <p className="tag">Solving as {sideOfFen(drill.fen) === "w" ? "White" : "Black"}</p>
-        <SideSwitch label="Bottom" side={bottom} onChange={(side) => { setBottom(side); setFlip(false); }} />
-        <div className="row">
-          <FlipButton onFlip={() => setFlip((value) => !value)} />
-          {pattern.drills.map((item, drillIndex) => (
-            <button key={item.fen} type="button" className="choice" aria-pressed={drillIndex === index} onClick={() => setIndex(drillIndex)}>
-              {sideOfFen(item.fen) === "w" ? "White" : "Black"} to move
+        <p className="tag panel-solver">Solving as {sideOfFen(drill.fen) === "w" ? "White" : "Black"}</p>
+        <div className="panel-play-controls">
+          <SideSwitch label="Bottom" side={bottom} onChange={changeSide} />
+          <div className="row">
+            <FlipButton onFlip={() => setFlip((value) => !value)} />
+            {drillSwitch}
+            <button
+              type="button"
+              className="btn"
+              onClick={() => openAnalysis(positionFen ?? drill.fen, (flip ? other(bottom) : bottom))}
+            >
+              Analyze
             </button>
-          ))}
+          </div>
         </div>
         <ol className="lesson">
           {pattern.lesson.map((line) => <li key={line}>{line}</li>)}
