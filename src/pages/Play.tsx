@@ -3,7 +3,7 @@ import { Chess } from "chess.js";
 import { Board, type Orientation } from "../components/Board";
 import { EvalBar, evalLabel } from "../components/EvalBar";
 import { FlipButton, SideSwitch } from "../components/SideSwitch";
-import { other, playUci, type Side } from "../lib/chess";
+import { other, playUci, sideOfFen, type Side } from "../lib/chess";
 import { chooseEngineMove } from "../lib/engineMove";
 import { engineGo } from "../lib/engineClient";
 import { playSound } from "../lib/sound";
@@ -17,23 +17,32 @@ const LEVELS = [
 
 type LevelId = (typeof LEVELS)[number]["id"];
 
-export function Play() {
+export function Play({
+  startFen,
+  startAnalysis = false,
+  startBottom,
+}: {
+  startFen?: string;
+  startAnalysis?: boolean;
+  startBottom?: Side;
+}) {
   const { progress } = useProgress();
-  const [you, setYou] = useState<Side>("w");
+  const [you, setYou] = useState<Side>(() => startBottom ?? (startFen ? sideOfFen(startFen) : "w"));
   const [flip, setFlip] = useState(false);
   const [level, setLevel] = useState<LevelId>("beginner");
-  const [analysis, setAnalysis] = useState(false);
+  const [analysis, setAnalysis] = useState(startAnalysis);
   const [nonce, setNonce] = useState(0);
   const orientation: Orientation = (flip ? other(you) : you) === "w" ? "white" : "black";
   return (
     <div className="stage">
       <Game
-        key={`${level}:${you}:${nonce}`}
+        key={`${level}:${you}:${nonce}:${startFen ?? ""}`}
         you={you}
         level={LEVELS.find((item) => item.id === level) ?? LEVELS[0]}
         analysis={analysis}
         orientation={orientation}
         sound={progress.sound}
+        startFen={startFen}
       />
       <aside className="panel">
         <span className="kicker">Play</span>
@@ -74,14 +83,16 @@ function Game({
   analysis,
   orientation,
   sound,
+  startFen,
 }: {
   you: Side;
   level: (typeof LEVELS)[number];
   analysis: boolean;
   orientation: Orientation;
   sound: boolean;
+  startFen?: string;
 }) {
-  const chess = useRef(new Chess());
+  const chess = useRef(loadStart(startFen));
   const token = useRef(0);
   const evalToken = useRef(0);
   const [version, setVersion] = useState(0);
@@ -127,8 +138,8 @@ function Game({
   }
 
   function onMove(from: string, to: string, promotion?: "q" | "r" | "b" | "n") {
-    if (over || thinking) return;
-    if (!analysis && chess.current.turn() !== you) return;
+    if (thinking) return;
+    if (!analysis && (over || chess.current.turn() !== you)) return;
     const played = playUci(chess.current, from + to + (promotion ?? ""));
     if (!played) return;
     setLast({ from: played.from, to: played.to });
@@ -195,7 +206,7 @@ function Game({
         <Board
           chess={chess.current}
           orientation={orientation}
-          movable={!over && !thinking && (analysis || chess.current.turn() === you)}
+          movable={!thinking && (analysis || (!over && chess.current.turn() === you))}
           lastMove={last}
           onMove={onMove}
         />
@@ -222,6 +233,15 @@ function Game({
       </div>
     </div>
   );
+}
+
+function loadStart(fen?: string) {
+  if (!fen) return new Chess();
+  try {
+    return new Chess(fen);
+  } catch {
+    return new Chess();
+  }
 }
 
 function resultNote(chess: Chess, you: Side) {

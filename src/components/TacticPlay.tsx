@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { Chess } from "chess.js";
 import { kingSquare, playSan, playUci, sanToSquares } from "../lib/chess";
 import { playSound } from "../lib/sound";
@@ -15,6 +15,8 @@ export function TacticPlay({
   idea,
   onSolved,
   onWrong,
+  onPosition,
+  toolbar,
 }: {
   fen: string;
   moves: string[];
@@ -24,6 +26,8 @@ export function TacticPlay({
   idea: string;
   onSolved: () => void;
   onWrong: () => void;
+  onPosition?: (fen: string) => void;
+  toolbar?: ReactNode;
 }) {
   const chess = useRef(new Chess(fen));
   const [version, setVersion] = useState(0);
@@ -34,6 +38,10 @@ export function TacticPlay({
   const [last, setLast] = useState<{ from: string; to: string } | null>(null);
   const reported = useRef(false);
   const solved = useRef(false);
+
+  useEffect(() => {
+    onPosition?.(chess.current.fen());
+  }, [version, onPosition]);
 
   useEffect(() => {
     if (status !== "play" || ply % 2 === 0 || ply >= moves.length) return;
@@ -121,9 +129,10 @@ export function TacticPlay({
   const bookSquares = status === "play" && hint > 0 ? sanToSquares(chess.current, moves[ply]) : null;
   const marks = bookSquares ? (hint === 1 ? [bookSquares.from] : [bookSquares.from, bookSquares.to]) : [];
   const userTurn = status === "play" && ply % 2 === 0;
+  const inCheck = Boolean(kingSquare(chess.current) && chess.current.inCheck() && status === "play");
 
   return (
-    <div className="stack">
+    <div className="stack tactic-play">
       <Board
         chess={chess.current}
         orientation={orientation}
@@ -132,9 +141,12 @@ export function TacticPlay({
         hintSquares={marks}
         onMove={onMove}
       />
-      <p className={status === "solved" ? "good" : ""}>{note}</p>
-      {kingSquare(chess.current) && chess.current.inCheck() && status === "play" ? <p className="muted">Check.</p> : null}
-      <div className="row">
+      <p className={`tactic-note${status === "solved" ? " good" : ""}`}>
+        {note}
+        {inCheck ? " Check." : ""}
+      </p>
+      {toolbar}
+      <div className="row tactic-tools">
         <button type="button" className="btn" onClick={showHint} disabled={!userTurn}>
           Hint
         </button>

@@ -2,11 +2,11 @@
 
 A chess training app for both colors: unlimited tactics, endgame drills, mate patterns, opening lines, and a game against the built-in engine.
 
-The board uses light squares `#eeeeee`, slate-blue dark squares `#7086b8`, a thin `#3c4147` border, and gray coordinates outside the grid. Pieces are the Cburnett set.
+The board uses light squares `#eeeeee`, slate-blue dark squares `#7086b8`, a thin `#3c4147` border, and gray coordinates outside the grid. Pieces are the Cburnett set. Move, capture, miss, and solved sounds are the Lichess Standard set.
 
 ## Train
 
-- **Puzzles.** 124 checked tactics. Filter by theme, rating band, or side to move. Rated Mix adapts to your rating. Hints mark the piece, then the move. The board faces the solver, and you can turn it.
+- **Puzzles.** 124 checked tactics. Filter by theme, rating band, or side to move. Rated Mix adapts to your rating. Hints mark the piece, then the move. The board faces the solver, and you can turn it. After a puzzle, Analyze opens the current position on the analysis board.
 - **Endgames.** Basic mates, king and pawn, rook endings, and minor-piece endings. Play the attack or the defense. The goal changes with the side.
 - **Patterns.** Back-rank, smothered, Arabian, Anastasia, Boden, Opera, and Lolli, each from White and from Black.
 - **Openings.** Principles, Scholar's mate and its refutation, the Fried Liver, Legal's mate, the Italian, the Sicilian, the Queen's Gambit Declined, the London, and the Caro-Kann. You play either color and the coach plays the other.

@@ -42,6 +42,8 @@ a { color: inherit; }
   backdrop-filter: blur(10px);
   z-index: 5;
 }
+.brand-row { display: contents; }
+.sound-in-brand { display: none; }
 .brand { display: flex; flex-direction: column; text-decoration: none; min-width: 9rem; }
 .brand strong { font-family: Fraunces, Georgia, serif; font-size: 1.15rem; font-weight: 560; }
 .brand span { color: var(--muted); font-size: 0.78rem; }
@@ -148,6 +150,11 @@ select, input[type="text"] {
 
 .board-row { display: flex; gap: 0.55rem; align-items: stretch; }
 .diagram { width: min(100%, 560px); flex: 1; }
+.play-pane { min-width: 0; }
+.play-side, .puzzle-toolbar, .puzzle-secondary { display: none; }
+.play-side-title { font-family: Fraunces, Georgia, serif; font-size: 1.05rem; font-weight: 560; }
+.tactic-note { min-height: 1.45em; }
+.panel-play-controls { display: flex; flex-direction: column; gap: 0.85rem; }
 .diagram-body { display: grid; grid-template-columns: 1.15rem minmax(0, 1fr); column-gap: 0.35rem; }
 .ranks { display: grid; grid-template-rows: repeat(8, 1fr); color: var(--coord); font-size: 0.78rem; user-select: none; }
 .ranks span, .files span { display: grid; place-items: center; }
@@ -238,4 +245,75 @@ select, input[type="text"] {
   .topbar { flex-direction: column; align-items: stretch; }
   .nav { justify-content: flex-start; }
   .stats { grid-template-columns: 1fr 1fr 1fr; }
+}
+
+@media (max-width: 860px) {
+  .app-board .topbar {
+    gap: 0.35rem;
+    padding: 0.4rem 0.7rem 0.35rem;
+  }
+  .app-board .brand-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.5rem;
+  }
+  .app-board .sound-in-brand { display: inline-flex; min-height: 36px; padding: 0.2rem 0.7rem; }
+  .app-board .sound-in-nav { display: none; }
+  .app-board .brand span { display: none; }
+  .app-board .brand strong { font-size: 1.02rem; }
+  .app-board .nav {
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    gap: 0.15rem;
+    padding-bottom: 0.1rem;
+    -webkit-overflow-scrolling: touch;
+  }
+  .app-board .nav a, .app-board .nav .btn {
+    min-height: 36px;
+    padding: 0.25rem 0.58rem;
+    flex: 0 0 auto;
+  }
+  .main-board {
+    width: min(1120px, calc(100% - 0.7rem));
+    margin: 0.2rem auto 1.1rem;
+  }
+  .puzzle-stage { gap: 0.55rem; }
+  .play-pane { display: flex; flex-direction: column; gap: 0.38rem; }
+  .play-side {
+    display: flex;
+    flex-direction: column;
+    gap: 0.32rem;
+  }
+  .play-side .tag { align-self: flex-start; }
+  .play-side .switch button { min-height: 38px; padding: 0 0.7rem; }
+  .puzzle-toolbar, .puzzle-secondary { display: flex; }
+  .puzzle-toolbar .btn, .puzzle-secondary .btn, .puzzle-secondary .choice, .tactic-tools .btn {
+    min-height: 40px;
+    padding: 0.28rem 0.72rem;
+  }
+  .puzzle-toolbar .btn { flex: 1 1 0; }
+  .panel-heading, .panel-solver, .panel-play-controls { display: none; }
+  .tactic-play { gap: 0.38rem; }
+  .tactic-note {
+    min-height: 2.7em;
+    max-height: 4.2em;
+    overflow: auto;
+    font-size: 0.95rem;
+  }
+  .play-pane .diagram {
+    width: min(100%, calc(100dvh - 22.5rem));
+    margin-inline: auto;
+  }
+  .play-pane .ranks, .play-pane .files { font-size: 0.7rem; }
+  .puzzle-stage .panel { padding: 0.9rem 0.95rem 1rem; }
+}
+
+@media (max-width: 860px) and (max-height: 740px) {
+  .app-board .topbar { padding-top: 0.28rem; padding-bottom: 0.22rem; }
+  .play-side { gap: 0.22rem; }
+  .tactic-note { min-height: 2.4em; max-height: 4.5em; }
+  .play-pane .diagram {
+    width: min(100%, calc(100dvh - 22.6rem));
+  }
 }
