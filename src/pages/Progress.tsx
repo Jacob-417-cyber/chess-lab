@@ -75,7 +75,7 @@ function RatingChart({ history }: { history: number[] }) {
   });
   return (
     <svg className="chart" viewBox={`0 0 ${width} ${height}`} role="img" aria-label={`Rating from ${values[0]} to ${values[values.length - 1]}`}>
-      <polyline fill="none" stroke="#4c6294" strokeWidth="3" strokeLinejoin="round" strokeLinecap="round" points={points.join(" ")} />
+      <polyline fill="none" stroke="currentColor" strokeWidth="3" strokeLinejoin="round" strokeLinecap="round" points={points.join(" ")} />
     </svg>
   );
 }
