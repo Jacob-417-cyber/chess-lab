@@ -14,6 +14,8 @@ The board uses light squares `#eeeeee`, slate-blue dark squares `#7086b8`, a thi
 
 White / Black puts that side on the bottom and restarts the exercise. Flip only turns the view. Progress stays in this browser.
 
+Dark mode is in the header. The choice stays in this browser, and the board keeps its light squares, slate-blue dark squares, and Cburnett pieces.
+
 ## Scripts
 
 ```bash

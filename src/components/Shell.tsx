@@ -1,5 +1,6 @@
-import type { ReactNode } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import { primeSounds } from "../lib/sound";
+import { applyTheme, readTheme, type Theme } from "../lib/theme";
 import { useProgress } from "../state/Progress";
 
 const LINKS = [
@@ -12,9 +13,43 @@ const LINKS = [
   ["/progress", "Progress"],
 ];
 
+function ThemeToggle({
+  theme,
+  onToggle,
+  className,
+}: {
+  theme: Theme;
+  onToggle: () => void;
+  className: string;
+}) {
+  const next = theme === "dark" ? "light" : "dark";
+  return (
+    <button
+      type="button"
+      className={`btn quiet theme-toggle ${className}`}
+      onClick={onToggle}
+      aria-pressed={theme === "dark"}
+      aria-label={next === "dark" ? "Switch to dark mode" : "Switch to light mode"}
+    >
+      <span className="theme-label-full">{theme === "dark" ? "Light mode" : "Dark mode"}</span>
+      <span className="theme-label-short">{theme === "dark" ? "Light" : "Dark"}</span>
+    </button>
+  );
+}
+
 export function Shell({ path, children }: { path: string; children: ReactNode }) {
   const { progress, toggleSound } = useProgress();
+  const [theme, setTheme] = useState<Theme>(() => readTheme());
   const boardPage = path === "/puzzles" || path.startsWith("/patterns/");
+
+  useEffect(() => {
+    applyTheme(theme);
+  }, [theme]);
+
+  function toggleTheme() {
+    setTheme((current) => (current === "dark" ? "light" : "dark"));
+  }
+
   return (
     <div className={boardPage ? "app app-board" : "app"}>
       <header className="topbar">
@@ -23,17 +58,20 @@ export function Shell({ path, children }: { path: string; children: ReactNode })
             <strong>Jacobo's Chess Lab</strong>
             <span>Train both sides</span>
           </a>
-          <button
-            type="button"
-            className="btn quiet sound-toggle sound-in-brand"
-            onClick={() => {
-              primeSounds();
-              toggleSound();
-            }}
-            aria-pressed={progress.sound}
-          >
-            {progress.sound ? "Sound on" : "Sound off"}
-          </button>
+          <div className="brand-tools">
+            <ThemeToggle theme={theme} onToggle={toggleTheme} className="theme-in-brand" />
+            <button
+              type="button"
+              className="btn quiet sound-toggle sound-in-brand"
+              onClick={() => {
+                primeSounds();
+                toggleSound();
+              }}
+              aria-pressed={progress.sound}
+            >
+              {progress.sound ? "Sound on" : "Sound off"}
+            </button>
+          </div>
         </div>
         <nav className="nav">
           {LINKS.map(([href, label]) => {
@@ -44,6 +82,7 @@ export function Shell({ path, children }: { path: string; children: ReactNode })
               </a>
             );
           })}
+          <ThemeToggle theme={theme} onToggle={toggleTheme} className="theme-in-nav" />
           <button
             type="button"
             className="btn quiet sound-toggle sound-in-nav"
