@@ -2,10 +2,15 @@ import { useEffect, useRef, useState } from "react";
 import { Chess } from "chess.js";
 import { Board, type Orientation } from "../components/Board";
 import { EvalBar, evalLabel } from "../components/EvalBar";
+import { FocusStage } from "../components/FocusStage";
+import { PostGame } from "../components/PostGame";
 import { FlipButton, SideSwitch } from "../components/SideSwitch";
+import { openAnalysis } from "../lib/analyze";
 import { other, playUci, sideOfFen, type Side } from "../lib/chess";
 import { chooseEngineMove } from "../lib/engineMove";
 import { engineGo } from "../lib/engineClient";
+import { readEvalBarVisible, saveEvalBarVisible } from "../lib/prefs";
+import { reviewGame, type EvalSnap } from "../lib/review";
 import { playSound } from "../lib/sound";
 import { useProgress } from "../state/Progress";
 
@@ -32,7 +37,23 @@ export function Play({
   const [level, setLevel] = useState<LevelId>("beginner");
   const [analysis, setAnalysis] = useState(startAnalysis);
   const [nonce, setNonce] = useState(0);
+  const [showEval, setShowEval] = useState(readEvalBarVisible);
+  const [focus, setFocus] = useState(false);
   const orientation: Orientation = (flip ? other(you) : you) === "w" ? "white" : "black";
+
+  function toggleEval() {
+    setShowEval((current) => {
+      const next = !current;
+      saveEvalBarVisible(next);
+      return next;
+    });
+  }
+
+  function startNewGame() {
+    setFocus(false);
+    setNonce((value) => value + 1);
+  }
+
   return (
     <div className="stage">
       <Game
@@ -43,6 +64,12 @@ export function Play({
         orientation={orientation}
         sound={progress.sound}
         startFen={startFen}
+        showEval={showEval}
+        onToggleEval={toggleEval}
+        focus={focus}
+        onToggleFocus={() => setFocus((value) => !value)}
+        onExitFocus={() => setFocus(false)}
+        onNewGame={startNewGame}
       />
       <aside className="panel">
         <span className="kicker">Play</span>
@@ -64,9 +91,17 @@ export function Play({
         </div>
         <div className="row">
           <FlipButton onFlip={() => setFlip((value) => !value)} />
-          <button type="button" className="btn" onClick={() => setNonce((value) => value + 1)}>New game</button>
+          <button type="button" className="btn" onClick={startNewGame}>New game</button>
           <button type="button" className="choice" aria-pressed={analysis} onClick={() => setAnalysis((value) => !value)}>
             Analysis
+          </button>
+        </div>
+        <div className="row">
+          <button type="button" className="choice" aria-pressed={showEval} onClick={toggleEval}>
+            {showEval ? "Eval bar on" : "Eval bar off"}
+          </button>
+          <button type="button" className="choice" aria-pressed={focus} onClick={() => setFocus((value) => !value)}>
+            {focus ? "Exit focus" : "Focus mode"}
           </button>
         </div>
         <p className="muted">
@@ -84,6 +119,12 @@ function Game({
   orientation,
   sound,
   startFen,
+  showEval,
+  onToggleEval,
+  focus,
+  onToggleFocus,
+  onExitFocus,
+  onNewGame,
 }: {
   you: Side;
   level: (typeof LEVELS)[number];
@@ -91,10 +132,17 @@ function Game({
   orientation: Orientation;
   sound: boolean;
   startFen?: string;
+  showEval: boolean;
+  onToggleEval: () => void;
+  focus: boolean;
+  onToggleFocus: () => void;
+  onExitFocus: () => void;
+  onNewGame: () => void;
 }) {
   const chess = useRef(loadStart(startFen));
   const token = useRef(0);
   const evalToken = useRef(0);
+  const evals = useRef<EvalSnap[]>([]);
   const [version, setVersion] = useState(0);
   const [thinking, setThinking] = useState(false);
   const [last, setLast] = useState<{ from: string; to: string } | null>(null);
@@ -128,8 +176,15 @@ function Game({
     engineGo(fen, { depth: 6, movetime: 220, skill: 20 }).then((result) => {
       if (id !== evalToken.current) return;
       setScore({ cp: result.cp, mate: result.mate });
+      const next = evals.current.filter((item) => item.fen !== fen);
+      next.push({ fen, cp: result.cp, mate: result.mate });
+      evals.current = next;
     });
   }, [version]);
+
+  useEffect(() => {
+    if (over && focus) onExitFocus();
+  }, [over, focus, onExitFocus]);
 
   function refresh(text: string) {
     setFenText(chess.current.fen());
@@ -180,6 +235,7 @@ function Game({
       const next = new Chess(fenText.trim());
       chess.current = next;
       token.current += 1;
+      evals.current = [];
       setLast(null);
       setThinking(false);
       refresh(resultNote(next, you));
@@ -198,39 +254,65 @@ function Game({
   }
 
   const history = chess.current.history();
+  const review = over ? reviewGame(chess.current, you, analysis, evals.current) : null;
+  const board = (
+    <Board
+      chess={chess.current}
+      orientation={orientation}
+      movable={!thinking && (analysis || (!over && chess.current.turn() === you))}
+      lastMove={last}
+      onMove={onMove}
+    />
+  );
 
   return (
     <div className="stack">
-      <div className="board-row">
-        <EvalBar cp={score.cp} mate={score.mate} orientation={orientation} />
-        <Board
-          chess={chess.current}
-          orientation={orientation}
-          movable={!thinking && (analysis || (!over && chess.current.turn() === you))}
-          lastMove={last}
-          onMove={onMove}
-        />
-      </div>
-      <div className="spread">
-        <p>{thinking ? "Engine is thinking." : note}</p>
-        <strong>{evalLabel(score.cp, score.mate)}</strong>
-      </div>
-      <div className="row">
-        <button type="button" className="btn" onClick={takeback} disabled={history.length === 0}>Takeback</button>
-        <button type="button" className="btn" onClick={engineStep} disabled={!analysis || over || thinking}>Engine move</button>
-        <button type="button" className="btn" onClick={() => copy(chess.current.fen())}>Copy FEN</button>
-        <button type="button" className="btn" onClick={() => copy(chess.current.pgn())}>Copy PGN</button>
-      </div>
-      <label className="stack">
-        <span className="muted">FEN</span>
-        <input value={fenText} onChange={(event) => setFenText(event.target.value)} spellCheck={false} />
-      </label>
-      <button type="button" className="btn" onClick={loadFen}>Load FEN</button>
-      <div className="moves">
-        {history.map((san, index) => (
-          <span key={`${san}-${index}`}>{index % 2 === 0 ? `${Math.floor(index / 2) + 1}.` : ""} {san}</span>
-        ))}
-      </div>
+      <FocusStage active={focus && !over} onExit={onExitFocus}>
+        {board}
+      </FocusStage>
+      {(!focus || over) && (
+        <>
+          <div className={`board-row${showEval ? "" : " no-eval"}`}>
+            {showEval && <EvalBar cp={score.cp} mate={score.mate} orientation={orientation} />}
+            {board}
+          </div>
+          <div className="row play-view-tools">
+            <button type="button" className="choice" aria-pressed={showEval} onClick={onToggleEval}>
+              {showEval ? "Eval bar on" : "Eval bar off"}
+            </button>
+            <button type="button" className="choice" aria-pressed={false} onClick={onToggleFocus} disabled={over}>
+              Focus mode
+            </button>
+          </div>
+          <div className="spread">
+            <p>{thinking ? "Engine is thinking." : note}</p>
+            <strong>{evalLabel(score.cp, score.mate)}</strong>
+          </div>
+          {review && (
+            <PostGame
+              review={review}
+              onAnalyze={() => openAnalysis(chess.current.fen(), you)}
+              onNewGame={onNewGame}
+            />
+          )}
+          <div className="row">
+            <button type="button" className="btn" onClick={takeback} disabled={history.length === 0}>Takeback</button>
+            <button type="button" className="btn" onClick={engineStep} disabled={!analysis || over || thinking}>Engine move</button>
+            <button type="button" className="btn" onClick={() => copy(chess.current.fen())}>Copy FEN</button>
+            <button type="button" className="btn" onClick={() => copy(chess.current.pgn())}>Copy PGN</button>
+          </div>
+          <label className="stack">
+            <span className="muted">FEN</span>
+            <input value={fenText} onChange={(event) => setFenText(event.target.value)} spellCheck={false} />
+          </label>
+          <button type="button" className="btn" onClick={loadFen}>Load FEN</button>
+          <div className="moves">
+            {history.map((san, index) => (
+              <span key={`${san}-${index}`}>{index % 2 === 0 ? `${Math.floor(index / 2) + 1}.` : ""} {san}</span>
+            ))}
+          </div>
+        </>
+      )}
     </div>
   );
 }

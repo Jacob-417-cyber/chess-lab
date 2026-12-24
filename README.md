@@ -10,7 +10,7 @@ The board uses light squares `#eeeeee`, slate-blue dark squares `#7086b8`, a thi
 - **Endgames.** Basic mates, king and pawn, rook endings, and minor-piece endings. Play the attack or the defense. The goal changes with the side.
 - **Patterns.** Back-rank, smothered, Arabian, Anastasia, Boden, Opera, and Lolli, each from White and from Black.
 - **Openings.** Principles, Scholar's mate and its refutation, the Fried Liver, Legal's mate, the Italian, the Sicilian, the Queen's Gambit Declined, the London, and the Caro-Kann. You play either color and the coach plays the other.
-- **Play.** Beginner, club, or strong. Analysis mode imports and exports FEN and PGN.
+- **Play.** Beginner, club, or strong. Analysis mode imports and exports FEN and PGN. Hide the evaluation bar if you want a wider board; the choice stays in this browser. Focus mode fills the screen with the board until you exit or the game ends.
 
 White / Black puts that side on the bottom and restarts the exercise. Flip only turns the view. Progress stays in this browser.
 
