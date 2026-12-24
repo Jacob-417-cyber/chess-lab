@@ -252,7 +252,7 @@ function Game({
     setPly(clamped);
     const previous = clamped > 0 ? nextLine[clamped - 1] : null;
     setLast(previous ? { from: previous.from, to: previous.to } : null);
-    refresh(reviewNote(chess.current, you, clamped, nextLine.length, nextBranched));
+    refresh(reviewNote(chess.current, you, analysis, clamped, nextLine.length, nextBranched));
   }
 
   function goToPly(nextPly: number) {
@@ -515,13 +515,24 @@ function resultNote(chess: Chess, you: Side) {
   return chess.turn() === you ? "Your move." : "Engine to move.";
 }
 
-function reviewNote(chess: Chess, you: Side, ply: number, length: number, branched: boolean) {
+function reviewNote(chess: Chess, you: Side, analysis: boolean, ply: number, length: number, branched: boolean) {
+  const result = reviewResult(chess, you, analysis);
   if (branched) {
-    if (chess.isGameOver()) return `${resultNote(chess, you)} Exploring a new line. Restore the original game whenever you like.`;
+    if (chess.isGameOver()) return `${result} Exploring a new line. Restore the original game whenever you like.`;
     return "Exploring a new line. Play either side, step through the moves, or restore the original game.";
   }
   if (ply === 0) return "Start of the game. Step forward, or play a different first move.";
-  if (ply === length && chess.isGameOver()) return `${resultNote(chess, you)} Review the game, or step back and try another move.`;
+  if (ply === length && chess.isGameOver()) return `${result} Review the game, or step back and try another move.`;
   if (chess.inCheck()) return "Check. Step through the game or play a different move from here.";
   return "Reviewing. Step through the game or play a different move from here.";
+}
+
+function reviewResult(chess: Chess, you: Side, analysis: boolean) {
+  if (chess.isCheckmate()) {
+    if (analysis) return `${chess.turn() === "w" ? "Black" : "White"} wins by checkmate.`;
+    return chess.turn() === you ? "Checkmate. The engine wins." : "Checkmate.";
+  }
+  if (chess.isStalemate()) return "Stalemate.";
+  if (chess.isDraw()) return "The game is drawn.";
+  return resultNote(chess, you);
 }

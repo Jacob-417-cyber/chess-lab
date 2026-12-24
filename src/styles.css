@@ -120,6 +120,7 @@ a { color: inherit; }
 .kicker { color: var(--accent); font-size: 0.78rem; letter-spacing: 0.08em; text-transform: uppercase; font-weight: 600; }
 .row { display: flex; flex-wrap: wrap; gap: 0.5rem; align-items: center; }
 .spread { display: flex; justify-content: space-between; gap: 0.75rem; align-items: center; }
+.spread strong { flex-shrink: 0; white-space: nowrap; }
 .stack { display: flex; flex-direction: column; gap: 0.55rem; }
 
 .btn, .choice {
@@ -207,7 +208,17 @@ select:hover, input:hover { border-color: var(--accent); }
   background: var(--accent-soft);
   opacity: 1;
 }
-.review-nav .btn { flex: 1 1 5.5rem; }
+.review-nav {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+.review-nav .btn {
+  width: 100%;
+  padding-inline: 0.45rem;
+}
+@media (max-width: 420px) {
+  .review-nav { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
 
 .board-row { display: flex; gap: 0.55rem; align-items: stretch; justify-content: center; }
 .board-row .diagram { width: min(100%, calc(100% - 1.6rem), 560px); flex: 1 1 auto; }
