@@ -232,9 +232,10 @@ export function reviewGame(
   for (const snap of evals) evalMap.set(snap.fen, snap);
   const copy = resultCopy(chess, you, analysis);
   const pieces = pieceTotal(chess);
+  const fullMoves = Math.ceil(history.length / 2);
   const facts = [
-    `${Math.ceil(history.length / 2)} moves played`,
-    `${pieces} pieces left`,
+    `${fullMoves} move${fullMoves === 1 ? "" : "s"} played`,
+    `${pieces} piece${pieces === 1 ? "" : "s"} left`,
     `Material: White ${material(chess, "w")} · Black ${material(chess, "b")}`,
   ];
   return {

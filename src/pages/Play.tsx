@@ -39,6 +39,7 @@ export function Play({
   const [nonce, setNonce] = useState(0);
   const [showEval, setShowEval] = useState(readEvalBarVisible);
   const [focus, setFocus] = useState(false);
+  const [gameOver, setGameOver] = useState(false);
   const orientation: Orientation = (flip ? other(you) : you) === "w" ? "white" : "black";
 
   function toggleEval() {
@@ -70,6 +71,7 @@ export function Play({
         onToggleFocus={() => setFocus((value) => !value)}
         onExitFocus={() => setFocus(false)}
         onNewGame={startNewGame}
+        onOverChange={setGameOver}
       />
       <aside className="panel">
         <span className="kicker">Play</span>
@@ -100,7 +102,7 @@ export function Play({
           <button type="button" className="choice" aria-pressed={showEval} onClick={toggleEval}>
             {showEval ? "Eval bar on" : "Eval bar off"}
           </button>
-          <button type="button" className="choice" aria-pressed={focus} onClick={() => setFocus((value) => !value)}>
+          <button type="button" className="choice" aria-pressed={focus} onClick={() => setFocus((value) => !value)} disabled={gameOver && !focus}>
             {focus ? "Exit focus" : "Focus mode"}
           </button>
         </div>
@@ -125,6 +127,7 @@ function Game({
   onToggleFocus,
   onExitFocus,
   onNewGame,
+  onOverChange,
 }: {
   you: Side;
   level: (typeof LEVELS)[number];
@@ -138,11 +141,13 @@ function Game({
   onToggleFocus: () => void;
   onExitFocus: () => void;
   onNewGame: () => void;
+  onOverChange: (over: boolean) => void;
 }) {
   const chess = useRef(loadStart(startFen));
   const token = useRef(0);
   const evalToken = useRef(0);
   const evals = useRef<EvalSnap[]>([]);
+  const summaryRef = useRef<HTMLDivElement>(null);
   const [version, setVersion] = useState(0);
   const [thinking, setThinking] = useState(false);
   const [last, setLast] = useState<{ from: string; to: string } | null>(null);
@@ -183,8 +188,18 @@ function Game({
   }, [version]);
 
   useEffect(() => {
+    onOverChange(over);
+    return () => onOverChange(false);
+  }, [over, onOverChange]);
+
+  useEffect(() => {
     if (over && focus) onExitFocus();
   }, [over, focus, onExitFocus]);
+
+  useEffect(() => {
+    if (!over || focus) return;
+    summaryRef.current?.scrollIntoView({ block: "nearest", behavior: "smooth" });
+  }, [over, focus]);
 
   function refresh(text: string) {
     setFenText(chess.current.fen());
@@ -289,11 +304,13 @@ function Game({
             <strong>{evalLabel(score.cp, score.mate)}</strong>
           </div>
           {review && (
-            <PostGame
-              review={review}
-              onAnalyze={() => openAnalysis(chess.current.fen(), you)}
-              onNewGame={onNewGame}
-            />
+            <div ref={summaryRef}>
+              <PostGame
+                review={review}
+                onAnalyze={() => openAnalysis(chess.current.fen(), you)}
+                onNewGame={onNewGame}
+              />
+            </div>
           )}
           <div className="row">
             <button type="button" className="btn" onClick={takeback} disabled={history.length === 0}>Takeback</button>

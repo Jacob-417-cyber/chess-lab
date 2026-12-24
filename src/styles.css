@@ -333,6 +333,7 @@ html.focus-lock body {
     calc(100dvh - 1.6rem - env(safe-area-inset-top) - env(safe-area-inset-bottom))
   );
   max-width: 100%;
+  transform: translateX(-0.75rem);
 }
 .focus-board .diagram {
   width: 100%;
