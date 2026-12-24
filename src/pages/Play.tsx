@@ -9,8 +9,9 @@ import { openAnalysis } from "../lib/analyze";
 import { other, playUci, sideOfFen, type Side } from "../lib/chess";
 import { chooseEngineMove } from "../lib/engineMove";
 import { engineGo } from "../lib/engineClient";
+import { fromVerbose, loadFen, replayLine, sameLine, snapshotLine, type LineMove } from "../lib/line";
 import { readEvalBarVisible, saveEvalBarVisible } from "../lib/prefs";
-import { reviewGame, type EvalSnap } from "../lib/review";
+import { reviewGame, type EvalSnap, type GameReview } from "../lib/review";
 import { playSound } from "../lib/sound";
 import { useProgress } from "../state/Progress";
 
@@ -143,22 +144,29 @@ function Game({
   onNewGame: () => void;
   onOverChange: (over: boolean) => void;
 }) {
-  const chess = useRef(loadStart(startFen));
+  const chess = useRef(loadFen(startFen));
   const token = useRef(0);
   const evalToken = useRef(0);
   const evals = useRef<EvalSnap[]>([]);
   const summaryRef = useRef<HTMLDivElement>(null);
+  const originalLine = useRef<LineMove[]>([]);
   const [version, setVersion] = useState(0);
   const [thinking, setThinking] = useState(false);
   const [last, setLast] = useState<{ from: string; to: string } | null>(null);
   const [note, setNote] = useState("Your move.");
   const [fenText, setFenText] = useState(chess.current.fen());
   const [score, setScore] = useState<{ cp: number; mate: number | null }>({ cp: 0, mate: null });
+  const [reviewing, setReviewing] = useState(false);
+  const [summaryOpen, setSummaryOpen] = useState(false);
+  const [savedReview, setSavedReview] = useState<GameReview | null>(null);
+  const [line, setLine] = useState<LineMove[]>([]);
+  const [ply, setPly] = useState(0);
 
   const over = chess.current.isGameOver();
+  const branched = reviewing && !sameLine(line, originalLine.current);
 
   useEffect(() => {
-    if (analysis || chess.current.isGameOver() || chess.current.turn() === you) return;
+    if (analysis || reviewing || chess.current.isGameOver() || chess.current.turn() === you) return;
     const id = ++token.current;
     const fen = chess.current.fen();
     setThinking(true);
@@ -173,7 +181,7 @@ function Game({
       if (sound) playSound(played.captured ? "capture" : chess.current.isCheckmate() ? "mate" : "move");
       setVersion((value) => value + 1);
     });
-  }, [version, analysis, you, level, sound]);
+  }, [version, analysis, reviewing, you, level, sound]);
 
   useEffect(() => {
     const id = ++evalToken.current;
@@ -197,9 +205,37 @@ function Game({
   }, [over, focus, onExitFocus]);
 
   useEffect(() => {
-    if (!over || focus) return;
+    if (!over || reviewing || focus) return;
     summaryRef.current?.scrollIntoView({ block: "nearest", behavior: "smooth" });
-  }, [over, focus]);
+  }, [over, reviewing, focus]);
+
+  useEffect(() => {
+    if (!over || reviewing) return;
+    setSavedReview(reviewGame(chess.current, you, analysis, evals.current));
+  }, [over, reviewing, version, score, you, analysis]);
+
+  useEffect(() => {
+    if (!reviewing) return;
+    const onKey = (event: KeyboardEvent) => {
+      const target = event.target;
+      if (target instanceof HTMLElement && (target.tagName === "INPUT" || target.tagName === "TEXTAREA" || target.isContentEditable)) return;
+      if (event.key === "ArrowLeft") {
+        event.preventDefault();
+        goToPly(ply - 1);
+      } else if (event.key === "ArrowRight") {
+        event.preventDefault();
+        goToPly(ply + 1);
+      } else if (event.key === "Home") {
+        event.preventDefault();
+        goToPly(0);
+      } else if (event.key === "End") {
+        event.preventDefault();
+        goToPly(line.length);
+      }
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [reviewing, ply, line, startFen, you, branched]);
 
   function refresh(text: string) {
     setFenText(chess.current.fen());
@@ -207,18 +243,62 @@ function Game({
     setVersion((value) => value + 1);
   }
 
+  function showPosition(nextLine: LineMove[], nextPly: number, nextBranched = !sameLine(nextLine, originalLine.current)) {
+    const clamped = Math.max(0, Math.min(nextPly, nextLine.length));
+    chess.current = replayLine(startFen, nextLine, clamped);
+    token.current += 1;
+    setThinking(false);
+    setLine(nextLine);
+    setPly(clamped);
+    const previous = clamped > 0 ? nextLine[clamped - 1] : null;
+    setLast(previous ? { from: previous.from, to: previous.to } : null);
+    refresh(reviewNote(chess.current, you, analysis, clamped, nextLine.length, nextBranched));
+  }
+
+  function goToPly(nextPly: number) {
+    if (!reviewing) return;
+    showPosition(line, nextPly, branched);
+  }
+
+  function enterReview() {
+    const moves = snapshotLine(chess.current);
+    originalLine.current = moves;
+    setReviewing(true);
+    setSummaryOpen(false);
+    showPosition(moves, moves.length, false);
+  }
+
+  function restoreOriginal() {
+    showPosition(originalLine.current, originalLine.current.length, false);
+  }
+
   function onMove(from: string, to: string, promotion?: "q" | "r" | "b" | "n") {
     if (thinking) return;
-    if (!analysis && (over || chess.current.turn() !== you)) return;
+    if (!reviewing && !analysis && (over || chess.current.turn() !== you)) return;
     const played = playUci(chess.current, from + to + (promotion ?? ""));
     if (!played) return;
     setLast({ from: played.from, to: played.to });
     if (sound) playSound(played.captured ? "capture" : chess.current.isCheckmate() ? "mate" : "move");
+    if (reviewing) {
+      const step = fromVerbose(played);
+      const upcoming = line[ply];
+      if (upcoming && upcoming.uci === step.uci) {
+        showPosition(line, ply + 1, branched);
+        return;
+      }
+      const nextLine = line.slice(0, ply).concat(step);
+      showPosition(nextLine, nextLine.length);
+      return;
+    }
     refresh(resultNote(chess.current, you));
   }
 
   function takeback() {
     token.current += 1;
+    if (reviewing) {
+      goToPly(ply - 1);
+      return;
+    }
     if (!analysis && !thinking && chess.current.turn() === you && chess.current.history().length >= 2) {
       chess.current.undo();
       chess.current.undo();
@@ -245,7 +325,7 @@ function Game({
     refresh(resultNote(chess.current, you));
   }
 
-  function loadFen() {
+  function loadFenPosition() {
     try {
       const next = new Chess(fenText.trim());
       chess.current = next;
@@ -253,6 +333,12 @@ function Game({
       evals.current = [];
       setLast(null);
       setThinking(false);
+      setReviewing(false);
+      setSummaryOpen(false);
+      setSavedReview(null);
+      setLine([]);
+      setPly(0);
+      originalLine.current = [];
       refresh(resultNote(next, you));
     } catch {
       setNote("That FEN does not load.");
@@ -269,12 +355,13 @@ function Game({
   }
 
   const history = chess.current.history();
-  const review = over ? reviewGame(chess.current, you, analysis, evals.current) : null;
+  const liveReview = over && !reviewing ? reviewGame(chess.current, you, analysis, evals.current) : null;
+  const shownReview = reviewing ? (summaryOpen ? savedReview : null) : liveReview;
   const board = (
     <Board
       chess={chess.current}
       orientation={orientation}
-      movable={!thinking && (analysis || (!over && chess.current.turn() === you))}
+      movable={!thinking && (reviewing || analysis || (!over && chess.current.turn() === you))}
       lastMove={last}
       onMove={onMove}
     />
@@ -303,44 +390,121 @@ function Game({
             <p>{thinking ? "Engine is thinking." : note}</p>
             <strong>{evalLabel(score.cp, score.mate)}</strong>
           </div>
-          {review && (
+          {reviewing && (
+            <>
+              <div className="row review-nav">
+                <button type="button" className="btn" onClick={() => goToPly(0)} disabled={ply === 0}>Start</button>
+                <button type="button" className="btn" onClick={() => goToPly(ply - 1)} disabled={ply === 0}>Previous</button>
+                <button type="button" className="btn" onClick={() => goToPly(ply + 1)} disabled={ply >= line.length}>Next</button>
+                <button type="button" className="btn" onClick={() => goToPly(line.length)} disabled={ply >= line.length}>End</button>
+              </div>
+              <div className="row">
+                <button type="button" className="btn quiet" onClick={() => setSummaryOpen((value) => !value)}>
+                  {summaryOpen ? "Hide summary" : "Game summary"}
+                </button>
+                {(branched || ply !== originalLine.current.length) && (
+                  <button type="button" className="btn" onClick={restoreOriginal}>Original game</button>
+                )}
+              </div>
+            </>
+          )}
+          {shownReview && (
             <div ref={summaryRef}>
               <PostGame
-                review={review}
+                review={shownReview}
+                onReview={reviewing ? () => setSummaryOpen(false) : enterReview}
                 onAnalyze={() => openAnalysis(chess.current.fen(), you)}
                 onNewGame={onNewGame}
               />
             </div>
           )}
-          <div className="row">
-            <button type="button" className="btn" onClick={takeback} disabled={history.length === 0}>Takeback</button>
-            <button type="button" className="btn" onClick={engineStep} disabled={!analysis || over || thinking}>Engine move</button>
-            <button type="button" className="btn" onClick={() => copy(chess.current.fen())}>Copy FEN</button>
-            <button type="button" className="btn" onClick={() => copy(chess.current.pgn())}>Copy PGN</button>
-          </div>
-          <label className="stack">
-            <span className="muted">FEN</span>
-            <input value={fenText} onChange={(event) => setFenText(event.target.value)} spellCheck={false} />
-          </label>
-          <button type="button" className="btn" onClick={loadFen}>Load FEN</button>
-          <div className="moves">
-            {history.map((san, index) => (
-              <span key={`${san}-${index}`}>{index % 2 === 0 ? `${Math.floor(index / 2) + 1}.` : ""} {san}</span>
-            ))}
-          </div>
+          <GameTools
+            history={history}
+            fenText={fenText}
+            analysis={analysis}
+            over={over}
+            thinking={thinking}
+            reviewing={reviewing}
+            line={line}
+            ply={ply}
+            onFenText={setFenText}
+            onTakeback={takeback}
+            onEngineStep={engineStep}
+            onCopyFen={() => copy(chess.current.fen())}
+            onCopyPgn={() => copy(reviewing ? replayLine(startFen, line, line.length).pgn() : chess.current.pgn())}
+            onLoadFen={loadFenPosition}
+            onJump={goToPly}
+          />
         </>
       )}
     </div>
   );
 }
 
-function loadStart(fen?: string) {
-  if (!fen) return new Chess();
-  try {
-    return new Chess(fen);
-  } catch {
-    return new Chess();
-  }
+function GameTools({
+  history,
+  fenText,
+  analysis,
+  over,
+  thinking,
+  reviewing,
+  line,
+  ply,
+  onFenText,
+  onTakeback,
+  onEngineStep,
+  onCopyFen,
+  onCopyPgn,
+  onLoadFen,
+  onJump,
+}: {
+  history: string[];
+  fenText: string;
+  analysis: boolean;
+  over: boolean;
+  thinking: boolean;
+  reviewing: boolean;
+  line: LineMove[];
+  ply: number;
+  onFenText: (value: string) => void;
+  onTakeback: () => void;
+  onEngineStep: () => void;
+  onCopyFen: () => void;
+  onCopyPgn: () => void;
+  onLoadFen: () => void;
+  onJump: (ply: number) => void;
+}) {
+  return (
+    <>
+      <div className="row">
+        <button type="button" className="btn" onClick={onTakeback} disabled={reviewing ? ply === 0 : history.length === 0}>Takeback</button>
+        <button type="button" className="btn" onClick={onEngineStep} disabled={!analysis || over || thinking || reviewing}>Engine move</button>
+        <button type="button" className="btn" onClick={onCopyFen}>Copy FEN</button>
+        <button type="button" className="btn" onClick={onCopyPgn}>Copy PGN</button>
+      </div>
+      <label className="stack">
+        <span className="muted">FEN</span>
+        <input value={fenText} onChange={(event) => onFenText(event.target.value)} spellCheck={false} />
+      </label>
+      <button type="button" className="btn" onClick={onLoadFen}>Load FEN</button>
+      <div className="moves">
+        {reviewing
+          ? line.map((move, index) => (
+              <button
+                key={`${move.uci}-${index}`}
+                type="button"
+                className={`move-jump${index + 1 === ply ? " current" : ""}${index + 1 > ply ? " ahead" : ""}`}
+                onClick={() => onJump(index + 1)}
+              >
+                {index % 2 === 0 ? `${Math.floor(index / 2) + 1}.` : ""} {move.san}
+              </button>
+            ))
+          : history.map((san, index) => (
+              <span key={`${san}-${index}`}>{index % 2 === 0 ? `${Math.floor(index / 2) + 1}.` : ""} {san}</span>
+            ))}
+      </div>
+    </>
+  );
 }
 
 function resultNote(chess: Chess, you: Side) {
@@ -349,4 +513,26 @@ function resultNote(chess: Chess, you: Side) {
   if (chess.isDraw()) return "The game is drawn.";
   if (chess.inCheck()) return "Check.";
   return chess.turn() === you ? "Your move." : "Engine to move.";
+}
+
+function reviewNote(chess: Chess, you: Side, analysis: boolean, ply: number, length: number, branched: boolean) {
+  const result = reviewResult(chess, you, analysis);
+  if (branched) {
+    if (chess.isGameOver()) return `${result} Exploring a new line. Restore the original game whenever you like.`;
+    return "Exploring a new line. Play either side, step through the moves, or restore the original game.";
+  }
+  if (ply === 0) return "Start of the game. Step forward, or play a different first move.";
+  if (ply === length && chess.isGameOver()) return `${result} Review the game, or step back and try another move.`;
+  if (chess.inCheck()) return "Check. Step through the game or play a different move from here.";
+  return "Reviewing. Step through the game or play a different move from here.";
+}
+
+function reviewResult(chess: Chess, you: Side, analysis: boolean) {
+  if (chess.isCheckmate()) {
+    if (analysis) return `${chess.turn() === "w" ? "Black" : "White"} wins by checkmate.`;
+    return chess.turn() === you ? "Checkmate. The engine wins." : "Checkmate.";
+  }
+  if (chess.isStalemate()) return "Stalemate.";
+  if (chess.isDraw()) return "The game is drawn.";
+  return resultNote(chess, you);
 }

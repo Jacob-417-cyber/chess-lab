@@ -2,10 +2,12 @@ import type { GameReview } from "../lib/review";
 
 export function PostGame({
   review,
+  onReview,
   onAnalyze,
   onNewGame,
 }: {
   review: GameReview;
+  onReview: () => void;
   onAnalyze: () => void;
   onNewGame: () => void;
 }) {
@@ -29,6 +31,9 @@ export function PostGame({
         </ul>
       </div>
       <div className="row">
+        <button type="button" className="btn primary" onClick={onReview}>
+          Review
+        </button>
         <button type="button" className="btn primary" onClick={onAnalyze}>
           Analyze
         </button>
