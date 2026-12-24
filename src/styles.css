@@ -192,6 +192,22 @@ select:hover, input:hover { border-color: var(--accent); }
 .lesson { margin: 0; padding-left: 1.1rem; display: flex; flex-direction: column; gap: 0.45rem; }
 .moves { display: flex; flex-wrap: wrap; gap: 0.35rem 0.7rem; font-variant-numeric: tabular-nums; }
 .moves span { color: var(--muted); }
+.moves .move-jump {
+  min-height: 0;
+  border: 0;
+  background: transparent;
+  padding: 0.12rem 0.2rem;
+  border-radius: 6px;
+  color: var(--muted);
+}
+.moves .move-jump:hover { color: var(--ink); background: var(--hover); }
+.moves .move-jump.ahead { opacity: 0.55; }
+.moves .move-jump.current {
+  color: var(--ink);
+  background: var(--accent-soft);
+  opacity: 1;
+}
+.review-nav .btn { flex: 1 1 5.5rem; }
 
 .board-row { display: flex; gap: 0.55rem; align-items: stretch; justify-content: center; }
 .board-row .diagram { width: min(100%, calc(100% - 1.6rem), 560px); flex: 1 1 auto; }
